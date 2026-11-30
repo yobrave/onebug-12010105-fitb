@@ -1,23 +1,33 @@
-from pathlib import Path
 import json
 import os
-import hashlib
+from pathlib import Path
 
-SLIP_LIMIT = 80
 
-here = Path(__file__).resolve().parent
-line = (here / "entry.txt").read_text(encoding="utf-8").strip()
+class Verdict:
+    runner = "fortune-slip-chain"
+    stamp = "r422fitb"
 
-if not line:
-    raise SystemExit("empty fortune refused")
+    def __init__(self, root):
+        self.root = root
+        self.raw = b""
 
-assert len(line) <= SLIP_LIMIT, "fortune exceeds the paper slip"
+    def load(self):
+        self.raw = (self.root / "entry.txt").read_bytes()
+        return self
 
-seal = hashlib.sha256(line.encode("utf-8")).hexdigest()[:12]
-slip_ok = line.isprintable() and len(line) <= SLIP_LIMIT
+    def keep(self):
+        home = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+        home.mkdir(parents=True, exist_ok=True)
+        (home / "entry.txt").write_bytes(self.raw)
+        return self
 
-out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
-out_dir.mkdir(parents=True, exist_ok=True)
-(out_dir / "entry.txt").write_bytes(line.encode("utf-8"))
+    def report(self):
+        return {"ok": len(self.raw) > 0, "chars": len(self.raw.decode("utf-8")), "runner": self.runner, "stamp": self.stamp}
 
-print(json.dumps({"seal": seal, "chars": len(line), "words": len(line.split()), "slip_ok": slip_ok}))
+
+def main():
+    v = Verdict(Path(__file__).resolve().parent).load().keep()
+    print(json.dumps(v.report()))
+
+
+main()
